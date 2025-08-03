@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import joblib
 import numpy as np
+import io
 
 # Load the trained WBC prediction model (with pH as input feature)
 wbc_model = joblib.load("DKA_WBC_Predictor_With_pH.pkl")
@@ -28,8 +29,10 @@ if uploaded_file is not None:
     if missing_cols:
         st.error(f"Missing columns in uploaded file: {missing_cols}")
     else:
-        df_val = df_val.apply(pd.to_numeric, errors='coerce').dropna(subset=features_wbc)
-        X_wbc = df_val[features_wbc]
+        # Ensure numeric and drop rows with missing values
+        X_wbc = df_val[features_wbc].apply(pd.to_numeric, errors='coerce')
+        X_wbc = X_wbc.dropna()
+        df_val = df_val.loc[X_wbc.index]
 
         # Predict WBC
         df_val['Predicted_WBC'] = wbc_model.predict(X_wbc)
@@ -37,20 +40,18 @@ if uploaded_file is not None:
         st.success("Prediction Complete!")
         st.write(df_val[['PH', 'Predicted_WBC']])
 
-        # Download link
-       import io
+        # Function to convert DataFrame to Excel in-memory
+        def convert_df_to_excel(df):
+            output = io.BytesIO()
+            with pd.ExcelWriter(output, engine='openpyxl') as writer:
+                df.to_excel(writer, index=False)
+            processed_data = output.getvalue()
+            return processed_data
 
-def convert_df_to_excel(df):
-    output = io.BytesIO()
-    with pd.ExcelWriter(output, engine='openpyxl') as writer:
-        df.to_excel(writer, index=False)
-    processed_data = output.getvalue()
-    return processed_data
-
+        # Download button
         st.download_button(
             label="Download Predictions as Excel",
-            data=convert_df(df_val),
+            data=convert_df_to_excel(df_val),
             file_name='WBC_Predictions.xlsx',
             mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         )
-
