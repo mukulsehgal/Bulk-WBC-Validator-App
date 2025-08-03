@@ -38,9 +38,14 @@ if uploaded_file is not None:
         st.write(df_val[['PH', 'Predicted_WBC']])
 
         # Download link
-        @st.cache_data
-        def convert_df(df):
-            return df.to_excel(index=False, engine='openpyxl')
+       import io
+
+def convert_df_to_excel(df):
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine='openpyxl') as writer:
+        df.to_excel(writer, index=False)
+    processed_data = output.getvalue()
+    return processed_data
 
         st.download_button(
             label="Download Predictions as Excel",
@@ -48,3 +53,4 @@ if uploaded_file is not None:
             file_name='WBC_Predictions.xlsx',
             mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         )
+
