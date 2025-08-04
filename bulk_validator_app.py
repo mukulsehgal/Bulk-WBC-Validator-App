@@ -24,34 +24,54 @@ if uploaded_file is not None:
                     'RED_BLOOD_CELL', 'HEMATOCRIT', 'MEAN_CELL_VOL', 'MEAN_CELL_HEMOGLOBIN',
                     'MEAN_CELL_HEMOGLOBIN_CONCENT', 'RDW_SD', 'MEAN_PLATELET_VOL', 'PLATELET', 'HEMOGLOBIN']
 
-    # Validate columns
-    missing_cols = [col for col in features_wbc if col not in df_val.columns]
-    if missing_cols:
-        st.error(f"Missing columns in uploaded file: {missing_cols}")
-    else:
-        # Ensure numeric and drop rows with missing values
-        X_wbc = df_val[features_wbc].apply(pd.to_numeric, errors='coerce')
-        X_wbc = X_wbc.dropna()
-        df_val = df_val.loc[X_wbc.index]
+    # Fallback/default values for missing inputs
+    fallback_values = {
+        'HGB_ALC_RESULT': 8.0,
+        'PO2': 60.0,
+        'PCO2': 30.0,
+        'BASE_EXCESS': -10.0,
+        'FIO2_VENOUS': 21.0,
+        'O2_SAT_CALC_VENOUS': 75.0,
+        'SODIUM': 135.0,
+        'POTASSIUM': 4.5,
+        'CHLORIDE': 105.0,
+        'GLUCOSE': 300.0,
+        'BUN': 15.0,
+        'CREATININE': 1.0,
+        'ANION_GAP': 18.0,
+        'HC03': 15.0,
+        'RED_BLOOD_CELL': 5.0,
+        'HEMATOCRIT': 40.0,
+        'MEAN_CELL_VOL': 85.0,
+        'MEAN_CELL_HEMOGLOBIN': 28.0,
+        'MEAN_CELL_HEMOGLOBIN_CONCENT': 33.5,
+        'RDW_SD': 42.0,
+        'MEAN_PLATELET_VOL': 10.0,
+        'PLATELET': 300.0,
+        'HEMOGLOBIN': 13.5
+    }
 
-        # Predict WBC
-        df_val['Predicted_WBC'] = wbc_model.predict(X_wbc)
+    # Ensure numeric and fill missing values with defaults
+    X_wbc = df_val[features_wbc].apply(pd.to_numeric, errors='coerce').fillna(value=fallback_values)
 
-        st.success("Prediction Complete!")
-        st.write(df_val[['PH', 'Predicted_WBC']])
+    # Predict WBC
+    df_val['Predicted_WBC'] = wbc_model.predict(X_wbc)
 
-        # Function to convert DataFrame to Excel in-memory
-        def convert_df_to_excel(df):
-            output = io.BytesIO()
-            with pd.ExcelWriter(output, engine='openpyxl') as writer:
-                df.to_excel(writer, index=False)
-            processed_data = output.getvalue()
-            return processed_data
+    st.success("Prediction Complete!")
+    st.write(df_val[['PH', 'Predicted_WBC']])
 
-        # Download button
-        st.download_button(
-            label="Download Predictions as Excel",
-            data=convert_df_to_excel(df_val),
-            file_name='WBC_Predictions.xlsx',
-            mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        )
+    # Function to convert DataFrame to Excel in-memory
+    def convert_df_to_excel(df):
+        output = io.BytesIO()
+        with pd.ExcelWriter(output, engine='openpyxl') as writer:
+            df.to_excel(writer, index=False)
+        processed_data = output.getvalue()
+        return processed_data
+
+    # Download button
+    st.download_button(
+        label="Download Predictions as Excel",
+        data=convert_df_to_excel(df_val),
+        file_name='WBC_Predictions.xlsx',
+        mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
